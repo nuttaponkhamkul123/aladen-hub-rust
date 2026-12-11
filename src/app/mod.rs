@@ -984,7 +984,7 @@ impl eframe::App for AladenHubApp {
 
                             if header_icon_pill(
                                 ui,
-                                "eye",
+                                "pin",
                                 "Toggle Always on Top",
                                 self.state.always_on_top,
                                 false,

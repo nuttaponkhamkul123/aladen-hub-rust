@@ -198,6 +198,16 @@ pub fn draw_icon(painter: &Painter, center: Pos2, id: &str, size: f32, color: Co
             painter.circle_stroke(center, r * 0.36_f32, s);
             painter.circle_stroke(center, r * 0.72_f32, Stroke::new(1.2_f32, color));
         }
+        // Pin (Always on Top)
+        "pin" => {
+            painter.line_segment([p(-0.4, -0.7), p(0.4, -0.7)], s);
+            painter.line_segment([p(-0.28, -0.7), p(-0.28, -0.15)], s);
+            painter.line_segment([p(0.28, -0.7), p(0.28, -0.15)], s);
+            painter.line_segment([p(-0.28, -0.15), p(-0.55, 0.15)], s);
+            painter.line_segment([p(0.28, -0.15), p(0.55, 0.15)], s);
+            painter.line_segment([p(-0.55, 0.15), p(0.55, 0.15)], s);
+            painter.line_segment([p(0.0, 0.15), p(0.0, 0.8)], s);
+        }
         // Header Eye / Ghost Mode
         "eye" => {
             painter.line_segment([p(-0.82, 0.0), p(-0.35, -0.45)], s);
