@@ -2,8 +2,11 @@ use crate::app::HubState;
 use crate::model::types::LaunchAction;
 use crate::module_api::{HubModule, ModuleCategory, ModuleMeta};
 use crate::modules::{danger_button, primary_action, secondary_button};
-use crate::ui_kit::{input_shell, pill_badge, segmented_tab, surface_card, active_accent, bg_elevated, text_muted};
-use egui::{Context, RichText, Ui};
+use crate::ui_kit::{
+    active_accent, bg_elevated, border_strong, input_shell, pill_badge, segmented_tab,
+    surface_card, text_muted, text_primary,
+};
+use egui::{Align2, Color32, Context, Margin, RichText, Rounding, Stroke, Ui, Vec2};
 
 pub struct LauncherModule;
 
@@ -19,7 +22,7 @@ impl HubModule for LauncherModule {
         }
     }
 
-    fn render(&self, ui: &mut Ui, _ctx: &Context, state: &mut HubState) {
+    fn render(&self, ui: &mut Ui, ctx: &Context, state: &mut HubState) {
         ui.horizontal(|ui| {
             let search_w = (ui.available_width() - 175.0_f32).max(140.0_f32);
             ui.allocate_ui(egui::vec2(search_w, 0.0_f32), |ui| {
@@ -39,76 +42,9 @@ impl HubModule for LauncherModule {
                 state.launcher_grid = true;
             }
             if primary_action(ui, "+ Add", true).clicked() {
-                state.launcher_show_add = !state.launcher_show_add;
+                state.launcher_show_add = true;
             }
         });
-
-        if state.launcher_show_add {
-            ui.add_space(6.0);
-            surface_card(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("Name").size(12.0).color(text_muted()));
-                    ui.allocate_ui(egui::vec2(130.0_f32, 0.0_f32), |ui| {
-                        input_shell(ui, |ui| {
-                            ui.add(
-                                egui::TextEdit::singleline(&mut state.new_action_name)
-                                    .frame(false)
-                                    .desired_width(f32::INFINITY)
-                                    .hint_text("My App"),
-                            );
-                        });
-                    });
-                    ui.label(RichText::new("Target").size(12.0).color(text_muted()));
-                    ui.allocate_ui(egui::vec2(200.0_f32, 0.0_f32), |ui| {
-                        input_shell(ui, |ui| {
-                            ui.add(
-                                egui::TextEdit::singleline(&mut state.new_action_target)
-                                    .frame(false)
-                                    .desired_width(f32::INFINITY)
-                                    .hint_text("Path, command, or URL"),
-                            );
-                        });
-                    });
-                    if primary_action(ui, "Save", !state.new_action_name.trim().is_empty()).clicked()
-                    {
-                        let kind = if state.new_action_kind.trim().is_empty() {
-                            "Path".to_string()
-                        } else {
-                            state.new_action_kind.trim().to_string()
-                        };
-                        state.launcher.add_custom(
-                            state.new_action_name.trim().to_string(),
-                            state.new_action_target.trim().to_string(),
-                            kind,
-                            state.new_action_target.trim().to_string(),
-                        );
-                        state.new_action_name.clear();
-                        state.new_action_target.clear();
-                        state.launcher_show_add = false;
-                        state.notify("Added custom launch action");
-                    }
-                });
-                ui.add_space(6.0_f32);
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new("Category").size(12.0).color(text_muted()));
-                    for preset in ["Path", "URL", "Terminal", "IDE", "System", "App"] {
-                        if segmented_tab(ui, state.new_action_kind == preset, preset).clicked() {
-                            state.new_action_kind = preset.to_string();
-                        }
-                    }
-                    ui.allocate_ui(egui::vec2(96.0_f32, 0.0_f32), |ui| {
-                        input_shell(ui, |ui| {
-                            ui.add(
-                                egui::TextEdit::singleline(&mut state.new_action_kind)
-                                    .frame(false)
-                                    .desired_width(f32::INFINITY)
-                                    .hint_text("Custom tag"),
-                            );
-                        });
-                    });
-                });
-            });
-        }
 
         ui.add_space(8.0);
         let all_actions = state.launcher.list_actions(false);
@@ -266,5 +202,155 @@ impl HubModule for LauncherModule {
                 }
             }
         });
+
+        if state.launcher_show_add {
+            render_add_launcher_dialog(ctx, state);
+        }
+    }
+}
+
+fn render_add_launcher_dialog(ctx: &Context, state: &mut HubState) {
+    let mut close = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    let screen = ctx.screen_rect();
+
+    egui::Area::new(egui::Id::new("launcher_add_backdrop"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(screen.min)
+        .show(ctx, |ui| {
+            let (_, resp) = ui.allocate_exact_size(screen.size(), egui::Sense::click());
+            ui.painter()
+                .rect_filled(screen, Rounding::ZERO, Color32::from_black_alpha(150));
+            if resp.clicked() {
+                close = true;
+            }
+        });
+
+    let modal_w = (screen.width() - 48.0_f32).clamp(280.0_f32, 460.0_f32);
+    egui::Area::new(egui::Id::new("launcher_add_modal"))
+        .order(egui::Order::Foreground)
+        .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+        .show(ctx, |ui| {
+            let frame = egui::Frame::none()
+                .fill(bg_elevated())
+                .stroke(Stroke::new(1.0_f32, border_strong()))
+                .rounding(Rounding::same(12.0_f32))
+                .inner_margin(Margin::same(16.0_f32))
+                .shadow(egui::epaint::Shadow {
+                    offset: Vec2::new(0.0_f32, 10.0_f32),
+                    blur: 24.0_f32,
+                    spread: 0.0_f32,
+                    color: Color32::from_black_alpha(180),
+                });
+
+            frame.show(ui, |ui| {
+                ui.set_width(modal_w);
+                ui.horizontal(|ui| {
+                    ui.label(
+                        RichText::new("Add Launch Action")
+                            .size(14.5_f32)
+                            .strong()
+                            .color(text_primary()),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if secondary_button(ui, "✕").clicked() {
+                            close = true;
+                        }
+                    });
+                });
+
+                ui.add_space(10.0_f32);
+                ui.label(RichText::new("Name").size(12.0_f32).color(text_muted()));
+                ui.add_space(3.0_f32);
+                input_shell(ui, |ui| {
+                    ui.add(
+                        egui::TextEdit::singleline(&mut state.new_action_name)
+                            .frame(false)
+                            .desired_width(f32::INFINITY)
+                            .hint_text("e.g. Project Folder, GitHub, Postman"),
+                    );
+                });
+
+                ui.add_space(8.0_f32);
+                ui.label(
+                    RichText::new("Target (path, command, or URL)")
+                        .size(12.0_f32)
+                        .color(text_muted()),
+                );
+                ui.add_space(3.0_f32);
+                ui.horizontal(|ui| {
+                    let target_w = (ui.available_width() - 80.0_f32).max(140.0_f32);
+                    ui.allocate_ui(egui::vec2(target_w, 0.0_f32), |ui| {
+                        input_shell(ui, |ui| {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut state.new_action_target)
+                                    .frame(false)
+                                    .desired_width(f32::INFINITY)
+                                    .hint_text("C:\\... or https://..."),
+                            );
+                        });
+                    });
+                    if secondary_button(ui, "Browse").clicked() {
+                        if let Some(file) = rfd::FileDialog::new().pick_file() {
+                            state.new_action_target = file.to_string_lossy().to_string();
+                            if state.new_action_name.trim().is_empty() {
+                                if let Some(stem) = file.file_stem() {
+                                    state.new_action_name = stem.to_string_lossy().to_string();
+                                }
+                            }
+                        }
+                    }
+                });
+
+                ui.add_space(8.0_f32);
+                ui.label(RichText::new("Category").size(12.0_f32).color(text_muted()));
+                ui.add_space(4.0_f32);
+                ui.horizontal_wrapped(|ui| {
+                    for preset in ["Path", "URL", "Terminal", "IDE", "System", "App"] {
+                        if segmented_tab(ui, state.new_action_kind == preset, preset).clicked() {
+                            state.new_action_kind = preset.to_string();
+                        }
+                    }
+                    ui.allocate_ui(egui::vec2(100.0_f32, 0.0_f32), |ui| {
+                        input_shell(ui, |ui| {
+                            ui.add(
+                                egui::TextEdit::singleline(&mut state.new_action_kind)
+                                    .frame(false)
+                                    .desired_width(f32::INFINITY)
+                                    .hint_text("Custom tag"),
+                            );
+                        });
+                    });
+                });
+
+                ui.add_space(12.0_f32);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let can_save = !state.new_action_name.trim().is_empty()
+                        && !state.new_action_target.trim().is_empty();
+                    if primary_action(ui, "Save Action", can_save).clicked() {
+                        let kind = if state.new_action_kind.trim().is_empty() {
+                            "Path".to_string()
+                        } else {
+                            state.new_action_kind.trim().to_string()
+                        };
+                        state.launcher.add_custom(
+                            state.new_action_name.trim().to_string(),
+                            state.new_action_target.trim().to_string(),
+                            kind,
+                            state.new_action_target.trim().to_string(),
+                        );
+                        state.new_action_name.clear();
+                        state.new_action_target.clear();
+                        state.launcher_show_add = false;
+                        state.notify("Added custom launch action");
+                    }
+                    if secondary_button(ui, "Cancel").clicked() {
+                        close = true;
+                    }
+                });
+            });
+        });
+
+    if close {
+        state.launcher_show_add = false;
     }
 }
