@@ -148,6 +148,51 @@ pub fn draw_icon(painter: &Painter, center: Pos2, id: &str, size: f32, color: Co
             painter.line_segment([p(-0.55, -0.35), p(0.5, 0.35)], s);
             painter.line_segment([p(0.5, 0.35), p(-0.1, 0.8)], s);
         }
+        // Snippets
+        "snippets" => {
+            painter.line_segment([p(-0.6, -0.55), p(0.6, -0.55)], s);
+            painter.line_segment([p(-0.6, -0.1), p(0.35, -0.1)], s);
+            painter.line_segment([p(-0.6, 0.35), p(0.5, 0.35)], s);
+            painter.circle_filled(p(0.55, 0.55), 1.6_f32, color);
+        }
+        // Task Runner (play triangle in box)
+        "tasks" => {
+            let body = Rect::from_min_max(p(-0.72, -0.68), p(0.72, 0.68));
+            painter.rect_stroke(body, Rounding::same(2.0_f32), s);
+            painter.line_segment([p(-0.22, -0.32), p(0.35, 0.0)], s);
+            painter.line_segment([p(0.35, 0.0), p(-0.22, 0.32)], s);
+            painter.line_segment([p(-0.22, 0.32), p(-0.22, -0.32)], s);
+        }
+        // API Tester (globe/arrows)
+        "api-tester" => {
+            painter.circle_stroke(center, r * 0.72_f32, s);
+            painter.line_segment([p(-0.72, 0.0), p(0.72, 0.0)], s);
+            painter.line_segment([p(0.0, -0.72), p(0.0, 0.72)], s);
+        }
+        // Quick Actions (lightning bolt)
+        "quick-actions" => {
+            painter.line_segment([p(0.15, -0.8), p(-0.45, 0.08)], s);
+            painter.line_segment([p(-0.45, 0.08), p(0.05, 0.08)], s);
+            painter.line_segment([p(0.05, 0.08), p(-0.15, 0.8)], s);
+            painter.line_segment([p(-0.15, 0.8), p(0.45, -0.08)], s);
+            painter.line_segment([p(0.45, -0.08), p(-0.05, -0.08)], s);
+            painter.line_segment([p(-0.05, -0.08), p(0.15, -0.8)], s);
+        }
+        // Diff & Regex
+        "diff-regex" => {
+            painter.line_segment([p(-0.6, -0.35), p(-0.1, -0.35)], s);
+            painter.line_segment([p(-0.35, -0.6), p(-0.35, -0.1)], s);
+            painter.line_segment([p(0.1, 0.35), p(0.6, 0.35)], s);
+            painter.line_segment([p(-0.5, 0.55), p(0.5, -0.55)], s);
+        }
+        // File Drop / Share
+        "file-drop" => {
+            let tray = Rect::from_min_max(p(-0.7, 0.15), p(0.7, 0.75));
+            painter.rect_stroke(tray, Rounding::same(2.0_f32), s);
+            painter.line_segment([p(0.0, -0.75), p(0.0, 0.25)], s);
+            painter.line_segment([p(0.0, -0.75), p(-0.35, -0.35)], s);
+            painter.line_segment([p(0.0, -0.75), p(0.35, -0.35)], s);
+        }
         // Settings Gear
         "settings" => {
             painter.circle_stroke(center, r * 0.36_f32, s);

@@ -1,10 +1,12 @@
 use crate::module_api::HubModule;
 use crate::modules::{
-    agent_hud::AgentHudModule, ai_ask::AiAskModule, bluetooth::BluetoothModule,
-    calculator::CalculatorModule, clipboard::ClipboardModule, colorpicker::ColorPickerModule,
-    dev_scratch::DevScratchModule, launcher::LauncherModule, media::MediaModule,
+    agent_hud::AgentHudModule, ai_ask::AiAskModule, api_tester::ApiTesterModule,
+    bluetooth::BluetoothModule, calculator::CalculatorModule, clipboard::ClipboardModule,
+    colorpicker::ColorPickerModule, dev_scratch::DevScratchModule, diff_regex::DiffRegexModule,
+    file_drop::FileDropModule, launcher::LauncherModule, media::MediaModule,
     monitor::MonitorModule, notes::NotesModule, ocr::OcrModule, ports::PortsModule,
-    settings::SettingsModule, timer::TimerModule,
+    quick_actions::QuickActionsModule, settings::SettingsModule, snippets::SnippetsModule,
+    tasks::TasksModule, timer::TimerModule,
 };
 
 pub struct ModuleRegistry {
@@ -30,6 +32,12 @@ impl ModuleRegistry {
         reg.register(Box::new(AiAskModule));
         reg.register(Box::new(AgentHudModule));
         reg.register(Box::new(BluetoothModule));
+        reg.register(Box::new(SnippetsModule));
+        reg.register(Box::new(TasksModule));
+        reg.register(Box::new(ApiTesterModule));
+        reg.register(Box::new(QuickActionsModule));
+        reg.register(Box::new(DiffRegexModule));
+        reg.register(Box::new(FileDropModule));
         reg.register(Box::new(SettingsModule));
         reg
     }

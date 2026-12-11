@@ -1,18 +1,24 @@
 pub mod agent_hud;
 pub mod ai_ask;
+pub mod api_tester;
 pub mod bluetooth;
 pub mod calculator;
 pub mod clipboard;
 pub mod colorpicker;
 pub mod dev_scratch;
+pub mod diff_regex;
+pub mod file_drop;
 pub mod launcher;
 pub mod media;
 pub mod monitor;
 pub mod notes;
 pub mod ocr;
 pub mod ports;
+pub mod quick_actions;
 pub mod registry;
 pub mod settings;
+pub mod snippets;
+pub mod tasks;
 pub mod timer;
 
 use crate::ui_kit::{active_accent, bg_surface, border_subtle, text_muted};
