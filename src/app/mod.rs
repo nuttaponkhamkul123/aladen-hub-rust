@@ -426,6 +426,7 @@ pub struct AladenHubApp {
     mini_anchor_pos: Option<egui::Pos2>,
     mini_peeking: bool,
     drag_grab_local: Option<Vec2>,
+    drag_start_win_pos: Option<egui::Pos2>,
     mini_drag_start: Option<egui::Pos2>,
     window_anim: Option<WindowAnim>,
     last_module_id: String,
@@ -473,6 +474,7 @@ impl AladenHubApp {
             mini_anchor_pos: None,
             mini_peeking: false,
             drag_grab_local: None,
+            drag_start_win_pos: None,
             mini_drag_start: None,
             window_anim: None,
             last_module_id,
@@ -885,8 +887,15 @@ impl eframe::App for AladenHubApp {
             .frame(header_frame)
             .show(ctx, |ui| {
                 let max_rect = ui.max_rect();
+                let drag_rect = egui::Rect::from_min_max(
+                    max_rect.min,
+                    egui::pos2(
+                        (max_rect.right() - 180.0_f32).max(max_rect.left() + 40.0_f32),
+                        max_rect.bottom(),
+                    ),
+                );
                 let drag_resp = ui.interact(
-                    max_rect,
+                    drag_rect,
                     ui.id().with("titlebar_drag"),
                     egui::Sense::drag(),
                 );

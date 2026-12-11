@@ -458,6 +458,7 @@ impl AladenHubApp {
                         || p.x >= screen.right() - 6.0_f32);
                 if !on_resize_edge {
                     self.drag_grab_local = Some(p.to_vec2());
+                    self.drag_start_win_pos = Some(rect.min);
                 }
             }
             if is_mini {
@@ -491,7 +492,16 @@ impl AladenHubApp {
         }
 
         if resp.drag_stopped() {
-            self.drag_grab_local = None;
+            let was_dragging = self.drag_grab_local.take().is_some();
+            let moved_dist = self
+                .drag_start_win_pos
+                .take()
+                .map(|start| (rect.min - start).length())
+                .unwrap_or(0.0_f32);
+            if !was_dragging {
+                self.mini_drag_start = None;
+                return;
+            }
             if is_mini {
                 self.mini_drag_start = None;
                 if let Some(mon) = monitor_size {
@@ -513,24 +523,26 @@ impl AladenHubApp {
                     }
                     self.collapse_to_mini(ctx);
                 }
-            } else if let Some(mon) = monitor_size {
-                let snapped = if rect.left() <= 28.0_f32 {
-                    Some(DockSide::Left)
-                } else if rect.right() >= mon.x - 28.0_f32 {
-                    Some(DockSide::Right)
-                } else if rect.top() <= 28.0_f32 {
-                    Some(DockSide::Top)
-                } else if rect.bottom() >= mon.y - 60.0_f32 {
-                    Some(DockSide::Bottom)
-                } else {
-                    None
-                };
-                if let Some(side) = snapped {
-                    if self.state.dock_side != side {
-                        self.state.dock_side = side;
-                        self.state.save_settings();
+            } else if moved_dist >= 10.0_f32 {
+                if let Some(mon) = monitor_size {
+                    let snapped = if rect.left() <= 28.0_f32 {
+                        Some(DockSide::Left)
+                    } else if rect.right() >= mon.x - 28.0_f32 {
+                        Some(DockSide::Right)
+                    } else if rect.top() <= 28.0_f32 {
+                        Some(DockSide::Top)
+                    } else if rect.bottom() >= mon.y - 60.0_f32 {
+                        Some(DockSide::Bottom)
+                    } else {
+                        None
+                    };
+                    if let Some(side) = snapped {
+                        if self.state.dock_side != side {
+                            self.state.dock_side = side;
+                            self.state.save_settings();
+                        }
+                        self.collapse_to_mini(ctx);
                     }
-                    self.collapse_to_mini(ctx);
                 }
             }
         }
