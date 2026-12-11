@@ -460,18 +460,37 @@ pub fn pill_badge(ui: &mut Ui, label: &str, bg: Color32, fg: Color32) {
 }
 
 pub fn segmented_tab(ui: &mut Ui, active: bool, label: &str) -> egui::Response {
-    let btn = egui::Button::new(
-        RichText::new(label)
-            .size(11.5_f32)
-            .color(if active { text_primary() } else { text_muted() }),
-    )
-    .fill(if active { active_accent_bg() } else { bg_input() })
-    .stroke(Stroke::new(
-        1.0_f32,
-        if active { active_accent_border() } else { border_subtle() },
-    ))
-    .rounding(Rounding::same(7.0_f32));
-    ui.add(btn)
+    let accent = active_accent();
+    let fill = if active {
+        Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 44)
+    } else {
+        bg_input()
+    };
+    let stroke_col = if active { accent } else { border_subtle() };
+    let text = if active {
+        RichText::new(label).size(11.5_f32).strong().color(text_primary())
+    } else {
+        RichText::new(label).size(11.5_f32).color(text_muted())
+    };
+    let btn = egui::Button::new(text)
+        .fill(fill)
+        .stroke(Stroke::new(if active { 1.2_f32 } else { 1.0_f32 }, stroke_col))
+        .rounding(Rounding::same(99.0_f32))
+        .min_size(Vec2::new(0.0_f32, 25.0_f32));
+    let resp = ui.add(btn);
+    if active {
+        let r = resp.rect;
+        let bar_w = (r.width() * 0.45_f32).clamp(10.0_f32, 22.0_f32);
+        let y = r.bottom() - 2.0_f32;
+        ui.painter().line_segment(
+            [
+                egui::pos2(r.center().x - bar_w * 0.5_f32, y),
+                egui::pos2(r.center().x + bar_w * 0.5_f32, y),
+            ],
+            Stroke::new(2.0_f32, accent),
+        );
+    }
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub fn input_shell<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
@@ -484,17 +503,14 @@ pub fn input_shell<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> e
 }
 
 pub fn primary_button(ui: &mut Ui, label: &str) -> egui::Response {
-    // Matches JS --btn-primary-bg (#f4f5f7) + --btn-primary-text (#09090b)
-    let btn = egui::Button::new(
-        RichText::new(label)
-            .size(12.0_f32)
-            .strong()
-            .color(BTN_PRIMARY_TEXT),
-    )
-    .fill(BTN_PRIMARY_BG)
-    .stroke(Stroke::NONE)
-    .rounding(Rounding::same(7.0_f32));
-    ui.add(btn)
+    let accent = active_accent();
+    let fg = auto_text_color(accent);
+    let btn = egui::Button::new(RichText::new(label).size(12.0_f32).strong().color(fg))
+        .fill(accent)
+        .stroke(Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 45)))
+        .rounding(Rounding::same(9.0_f32))
+        .min_size(Vec2::new(0.0_f32, 26.0_f32));
+    ui.add(btn).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub fn code_block_frame<R>(

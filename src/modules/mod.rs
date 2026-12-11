@@ -21,34 +21,37 @@ pub mod snippets;
 pub mod tasks;
 pub mod timer;
 
-use crate::ui_kit::{active_accent, bg_surface, border_subtle, text_muted};
-use egui::{Color32, RichText, Rounding, Stroke, Ui};
+use crate::ui_kit::{active_accent, bg_elevated, border_strong, text_secondary};
+use egui::{Color32, RichText, Rounding, Stroke, Ui, Vec2};
 
 pub fn primary_action(ui: &mut Ui, label: &str, enabled: bool) -> egui::Response {
     ui.add_enabled_ui(enabled, |ui| crate::ui_kit::primary_button(ui, label)).inner
 }
 
 pub fn secondary_button(ui: &mut Ui, label: &str) -> egui::Response {
-    let btn = egui::Button::new(RichText::new(label).size(12.0).color(text_muted()))
-        .fill(bg_surface())
-        .stroke(Stroke::new(1.0_f32, border_subtle()))
-        .rounding(Rounding::same(8.0_f32));
-    ui.add(btn)
+    let btn = egui::Button::new(RichText::new(label).size(11.5_f32).color(text_secondary()))
+        .fill(bg_elevated())
+        .stroke(Stroke::new(1.0_f32, border_strong()))
+        .rounding(Rounding::same(8.0_f32))
+        .min_size(Vec2::new(0.0_f32, 25.0_f32));
+    ui.add(btn).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub fn danger_button(ui: &mut Ui, label: &str) -> egui::Response {
     let btn = egui::Button::new(
         RichText::new(label)
-            .size(11.5)
+            .size(11.5_f32)
+            .strong()
             .color(Color32::from_rgb(248, 113, 113)),
     )
-    .fill(Color32::from_rgba_unmultiplied(248, 113, 113, 24))
+    .fill(Color32::from_rgba_unmultiplied(248, 113, 113, 28))
     .stroke(Stroke::new(
         1.0_f32,
-        Color32::from_rgba_unmultiplied(248, 113, 113, 85),
+        Color32::from_rgba_unmultiplied(248, 113, 113, 105),
     ))
-    .rounding(Rounding::same(7.0_f32));
-    ui.add(btn)
+    .rounding(Rounding::same(8.0_f32))
+    .min_size(Vec2::new(0.0_f32, 25.0_f32));
+    ui.add(btn).on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 #[allow(dead_code)]
