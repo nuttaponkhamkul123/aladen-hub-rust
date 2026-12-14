@@ -8,6 +8,7 @@ use std::collections::HashMap;
 struct SavedSettings {
     always_on_top: bool,
     dock_side: DockSide,
+    dock_side_locked: bool,
     auto_launch: bool,
     accent_theme: AccentTheme,
     custom_accent: Option<[u8; 3]>,
@@ -28,6 +29,7 @@ impl Default for SavedSettings {
         Self {
             always_on_top: true,
             dock_side: DockSide::Right,
+            dock_side_locked: false,
             auto_launch: false,
             accent_theme: AccentTheme::Indigo,
             custom_accent: None,
@@ -91,6 +93,7 @@ impl HubState {
                 if let Ok(saved) = serde_json::from_str::<SavedSettings>(&raw) {
                     self.always_on_top = saved.always_on_top;
                     self.dock_side = saved.dock_side;
+                    self.dock_side_locked = saved.dock_side_locked;
                     self.auto_launch = saved.auto_launch;
                     self.accent_theme = saved.accent_theme;
                     self.custom_accent = saved.custom_accent;
@@ -121,6 +124,7 @@ impl HubState {
         let payload = SavedSettings {
             always_on_top: self.always_on_top,
             dock_side: self.dock_side,
+            dock_side_locked: self.dock_side_locked,
             auto_launch: self.auto_launch,
             accent_theme: self.accent_theme,
             custom_accent: self.custom_accent,
@@ -188,6 +192,7 @@ impl HubState {
         let defaults = SavedSettings::default();
         self.always_on_top = defaults.always_on_top;
         self.dock_side = defaults.dock_side;
+        self.dock_side_locked = defaults.dock_side_locked;
         self.auto_launch = defaults.auto_launch;
         let _ = self.apply_auto_launch(false);
         self.accent_theme = defaults.accent_theme;

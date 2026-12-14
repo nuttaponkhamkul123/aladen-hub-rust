@@ -152,6 +152,7 @@ pub struct HubState {
     pub custom_accent: Option<[u8; 3]>,
     pub theme_bg: [u8; 3],
     pub dock_side: DockSide,
+    pub dock_side_locked: bool,
     pub settings_tab: SettingsTab,
     pub settings_modules_filter: String,
     pub dragging_module_id: Option<String>,
@@ -298,6 +299,7 @@ impl HubState {
             custom_accent: None,
             theme_bg: [22, 24, 29],
             dock_side: DockSide::Right,
+            dock_side_locked: false,
             settings_tab: SettingsTab::General,
             settings_modules_filter: String::new(),
             dragging_module_id: None,
@@ -438,6 +440,7 @@ pub struct AladenHubApp {
     prev_full_pos: Option<egui::Pos2>,
     prev_full_size: Vec2,
     mini_anchor_pos: Option<egui::Pos2>,
+    mini_side: Option<DockSide>,
     mini_peeking: bool,
     drag_grab_local: Option<Vec2>,
     drag_start_win_pos: Option<egui::Pos2>,
@@ -486,6 +489,7 @@ impl AladenHubApp {
             prev_full_pos: None,
             prev_full_size: Vec2::new(960.0_f32, 680.0_f32),
             mini_anchor_pos: None,
+            mini_side: None,
             mini_peeking: false,
             drag_grab_local: None,
             drag_start_win_pos: None,
@@ -674,7 +678,7 @@ impl eframe::App for AladenHubApp {
 
                         // Paint subtle grab pill in the exposed edge strip
                         let pill_col = if peek { active_accent() } else { text_muted() };
-                        let pill = match self.state.dock_side {
+                        let pill = match self.effective_mini_side() {
                             DockSide::Left => Rect::from_center_size(
                                 egui::pos2(rect.right() - 6.0_f32, rect.center().y),
                                 Vec2::new(3.5_f32, 48.0_f32),
@@ -732,7 +736,7 @@ impl eframe::App for AladenHubApp {
                 return;
             }
 
-            let is_horiz = self.state.dock_side.is_horizontal();
+            let is_horiz = self.effective_mini_side().is_horizontal();
             let mini_frame = egui::Frame::none()
                 .fill(bg_primary)
                 .stroke(Stroke::new(1.0_f32, border_strong()))

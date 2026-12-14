@@ -174,6 +174,32 @@ fn render_general_tab(ui: &mut Ui, ctx: &Context, state: &mut HubState) {
 
         divider(ui);
 
+        // Lock Modules Tab Position
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.label(RichText::new("Fix Modules Tab Position").size(13.0_f32).strong());
+                ui.label(
+                    RichText::new("Keep the modules tab bar fixed on the selected side when dragging")
+                        .size(11.5_f32)
+                        .color(text_muted()),
+                );
+            });
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let lbl = if state.dock_side_locked { "Fixed" } else { "Auto on Drag" };
+                if segmented_tab(ui, state.dock_side_locked, lbl).clicked() {
+                    state.dock_side_locked = !state.dock_side_locked;
+                    state.save_settings();
+                    state.notify(if state.dock_side_locked {
+                        "Modules tab position fixed"
+                    } else {
+                        "Modules tab position unlocked"
+                    });
+                }
+            });
+        });
+
+        divider(ui);
+
         // Launch on Startup
         ui.horizontal(|ui| {
             ui.vertical(|ui| {

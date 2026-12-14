@@ -197,8 +197,12 @@ impl AladenHubApp {
         }
     }
 
+    pub(super) fn effective_mini_side(&self) -> DockSide {
+        self.mini_side.unwrap_or(self.state.dock_side)
+    }
+
     pub(super) fn mini_bar_size(&self, monitor_size: Option<Vec2>) -> Vec2 {
-        if self.state.dock_side.is_horizontal() {
+        if self.effective_mini_side().is_horizontal() {
             let max_w = monitor_size
                 .map(|m| (m.x - 16.0_f32).max(260.0_f32))
                 .unwrap_or(540.0_f32);
@@ -216,7 +220,7 @@ impl AladenHubApp {
         peek: bool,
     ) -> egui::Pos2 {
         let lip = if peek { 28.0_f32 } else { 12.0_f32 };
-        match self.state.dock_side {
+        match self.effective_mini_side() {
             DockSide::Left => {
                 let y = anchor.y.clamp(8.0_f32, (mon.y - mini_sz.y - 8.0_f32).max(8.0_f32));
                 egui::pos2(-(mini_sz.x - lip), y)
@@ -296,7 +300,7 @@ impl AladenHubApp {
                 .take()
                 .map(|p| p + target_size * 0.5_f32)
                 .unwrap_or_else(|| r.center());
-            let target_pos = match self.state.dock_side {
+            let target_pos = match self.effective_mini_side() {
                 DockSide::Left => {
                     let y = (ref_center.y - mini_h * 0.5_f32)
                         .clamp(8.0_f32, (mon.y - mini_h - 8.0_f32).max(8.0_f32));
@@ -349,13 +353,14 @@ impl AladenHubApp {
             } else if let Some(prev) = self.prev_full_pos {
                 prev
             } else {
-                match self.state.dock_side {
+                match self.effective_mini_side() {
                     DockSide::Left => egui::pos2(10.0_f32, r.center().y - target_size.y * 0.5_f32),
                     DockSide::Right => egui::pos2(max_x, r.center().y - target_size.y * 0.5_f32),
                     DockSide::Top => egui::pos2(r.center().x - target_size.x * 0.5_f32, 10.0_f32),
                     DockSide::Bottom => egui::pos2(r.center().x - target_size.x * 0.5_f32, max_y),
                 }
             };
+            self.mini_side = None;
             let clamped = egui::pos2(
                 desired.x.clamp(8.0_f32, max_x),
                 desired.y.clamp(8.0_f32, max_y),
@@ -363,6 +368,7 @@ impl AladenHubApp {
             self.start_window_anim(ctx, r.min, r.size(), clamped, target_size, 250.0_f32, None);
             ctx.request_repaint();
         } else {
+            self.mini_side = None;
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(target_size));
         }
     }
@@ -487,7 +493,7 @@ impl AladenHubApp {
 
                 if is_mini {
                     if let Some(start) = self.mini_drag_start {
-                        let pull = match self.state.dock_side {
+                        let pull = match self.effective_mini_side() {
                             DockSide::Left => target_pos.x - start.x,
                             DockSide::Right => start.x - target_pos.x,
                             DockSide::Top => target_pos.y - start.y,
@@ -527,8 +533,9 @@ impl AladenHubApp {
                         .into_iter()
                         .min_by(|a, b| a.0.total_cmp(&b.0))
                         .map(|(_, side)| side)
-                        .unwrap_or(self.state.dock_side);
-                    if self.state.dock_side != next_side {
+                        .unwrap_or_else(|| self.effective_mini_side());
+                    self.mini_side = Some(next_side);
+                    if !self.state.dock_side_locked && self.state.dock_side != next_side {
                         self.state.dock_side = next_side;
                         self.state.save_settings();
                     }
@@ -548,7 +555,8 @@ impl AladenHubApp {
                         None
                     };
                     if let Some(side) = snapped {
-                        if self.state.dock_side != side {
+                        self.mini_side = Some(side);
+                        if !self.state.dock_side_locked && self.state.dock_side != side {
                             self.state.dock_side = side;
                             self.state.save_settings();
                         }
