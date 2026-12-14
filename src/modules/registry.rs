@@ -5,7 +5,8 @@ use crate::modules::{
     colorpicker::ColorPickerModule, dev_scratch::DevScratchModule, diff_regex::DiffRegexModule,
     file_drop::FileDropModule, launcher::LauncherModule, media::MediaModule,
     monitor::MonitorModule, notes::NotesModule, ocr::OcrModule, ports::PortsModule,
-    quick_actions::QuickActionsModule, settings::SettingsModule, snippets::SnippetsModule,
+    quick_actions::QuickActionsModule, quick_send::QuickSendModule, settings::SettingsModule,
+    snippets::SnippetsModule,
     tasks::TasksModule, timer::TimerModule,
 };
 
@@ -38,6 +39,7 @@ impl ModuleRegistry {
         reg.register(Box::new(QuickActionsModule));
         reg.register(Box::new(DiffRegexModule));
         reg.register(Box::new(FileDropModule));
+        reg.register(Box::new(QuickSendModule));
         reg.register(Box::new(SettingsModule));
         reg
     }

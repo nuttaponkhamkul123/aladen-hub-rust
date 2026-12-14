@@ -44,6 +44,33 @@ const PROMPT_PRESETS: &[PromptPreset] = &[
     },
 ];
 
+const TRANSLATE_TH_TO_EN: &str =
+    "Translate the following Thai text to natural English. Output only the English translation:";
+const TRANSLATE_EN_TO_TH: &str =
+    "Translate the following text to natural Thai. Output only the Thai translation:";
+
+fn has_thai(text: &str) -> bool {
+    text.chars().any(|c| ('\u{0E00}'..='\u{0E7F}').contains(&c))
+}
+
+fn build_system_prompt_for_request(state: &HubState, prompt: &str) -> Option<String> {
+    let trimmed = prompt.trim_start();
+    if trimmed.starts_with(TRANSLATE_TH_TO_EN) || trimmed.starts_with(TRANSLATE_EN_TO_TH) {
+        return Some(
+            "You are a direct translator. Output only the translated text with no extra commentary."
+                .to_string(),
+        );
+    }
+    let is_general_preset = PROMPT_PRESETS
+        .iter()
+        .filter(|p| p.label != "App Help")
+        .any(|p| trimmed.starts_with(p.instruction));
+    if is_general_preset {
+        return None;
+    }
+    build_app_system_prompt(state)
+}
+
 fn build_app_system_prompt(state: &HubState) -> Option<String> {
     if !state.ai_app_context {
         return None;
@@ -53,13 +80,61 @@ fn build_app_system_prompt(state: &HubState) -> Option<String> {
          Shell features: drag near any screen edge (Left/Right/Top/Bottom) to snap into a Mini Bar; \
          click the Tuck icon on the Mini Bar to hide it into the edge (hover to peek, click to restore); \
          Ctrl+K opens the Command Palette; Alt+1..9 switches dock tabs.\n\
-         Available modules (recommend with [OPEN:id] when relevant):\n",
+         The ONLY modules that exist in Aladen Hub are listed below (this list is exhaustive):\n",
     );
     for m in &state.registered_modules {
-        s.push_str(&format!("- {} ({}): {}\n", m.name, m.id, m.description));
+        s.push_str(&format!("- {} (id: {}): {}\n", m.name, m.id, m.description));
     }
-    s.push_str("Be concise and accurate.");
+    s.push_str(
+        "STRICT GROUNDING RULES:\n\
+         1. Only describe modules, features, and [OPEN:id] tags that appear in the list above.\n\
+         2. If the user asks about a module or feature that is NOT in the list above, DO NOT guess, invent, or explain how it works—explicitly state that it does not exist in Aladen Hub, and only suggest a real module from the list if relevant.\n\
+         3. Never fabricate settings, shortcuts, or capabilities. Be concise and factual.",
+    );
     Some(s)
+}
+
+fn check_unknown_module_query(prompt: &str, modules: &[crate::module_api::ModuleMeta]) -> Option<String> {
+    let lower = prompt.to_lowercase();
+    let tokens: Vec<&str> = lower
+        .split(|c: char| !c.is_alphanumeric() && c != '-' && c != '_')
+        .filter(|t| !t.is_empty())
+        .collect();
+    let mod_pos = tokens.iter().position(|&t| t == "module" || t == "modules")?;
+    if mod_pos == 0 || tokens[mod_pos] == "modules" {
+        return None;
+    }
+
+    const GENERIC: &[&str] = &[
+        "a", "an", "the", "this", "that", "these", "those", "each", "every", "any", "which",
+        "what", "all", "some", "new", "other", "another", "available", "existing", "current",
+        "your", "my", "our", "its", "about", "know", "use", "open", "explain", "describe", "is",
+        "for", "of", "in", "on", "to", "with", "from", "hub", "aladen",
+    ];
+    let mut start = mod_pos;
+    while start > 0 && !GENERIC.contains(&tokens[start - 1]) {
+        start -= 1;
+    }
+    if start == mod_pos {
+        return None;
+    }
+    let candidate = tokens[start..mod_pos].join(" ");
+    let norm = |s: &str| s.to_lowercase().replace(['-', '_', ' '], "");
+    let cand_norm = norm(&candidate);
+    let exists = modules.iter().any(|m| {
+        let id_n = norm(m.id);
+        let name_n = norm(m.name);
+        id_n == cand_norm || name_n == cand_norm || name_n.contains(&cand_norm) || cand_norm.contains(&name_n)
+    });
+    if exists {
+        return None;
+    }
+
+    let mut msg = format!("There is no \"{candidate}\" module in Aladen Hub.\n\nAvailable modules:\n");
+    for m in modules {
+        msg.push_str(&format!("- {} ({}): {}\n", m.name, m.id, m.description));
+    }
+    Some(msg)
 }
 
 fn extract_open_actions(text: &str, state: &HubState) -> (String, Vec<(String, String)>) {
@@ -75,15 +150,28 @@ fn extract_open_actions(text: &str, state: &HubState) -> (String, Vec<(String, S
     (cleaned, actions)
 }
 
-fn apply_preset(prompt: &mut String, instruction: &str) {
+fn apply_preset(prompt: &mut String, preset: &PromptPreset) {
     // Strip any previously applied preset prefix so switching presets doesn't stack them
     let mut body = prompt.trim().to_string();
-    for preset in PROMPT_PRESETS {
-        if let Some(rest) = body.strip_prefix(preset.instruction) {
+    for prefix in [TRANSLATE_TH_TO_EN, TRANSLATE_EN_TO_TH]
+        .into_iter()
+        .chain(PROMPT_PRESETS.iter().map(|p| p.instruction))
+    {
+        if let Some(rest) = body.strip_prefix(prefix) {
             body = rest.trim_start().to_string();
             break;
         }
     }
+
+    let instruction = if preset.label == "Translate EN↔TH" {
+        if has_thai(&body) {
+            TRANSLATE_TH_TO_EN
+        } else {
+            TRANSLATE_EN_TO_TH
+        }
+    } else {
+        preset.instruction
+    };
 
     if body.is_empty() {
         *prompt = format!("{instruction}\n\n");
@@ -316,7 +404,7 @@ impl HubModule for AiAskModule {
             ui.spacing_mut().item_spacing = egui::vec2(5.0_f32, 5.0_f32);
             for preset in PROMPT_PRESETS {
                 if secondary_button(ui, preset.label).clicked() {
-                    apply_preset(&mut state.ai_prompt, preset.instruction);
+                    apply_preset(&mut state.ai_prompt, preset);
                     state.notify(&format!("Preset: {}", preset.label));
                 }
             }
@@ -372,18 +460,139 @@ impl HubModule for AiAskModule {
                         if primary_action(ui, ask_label, can_ask).clicked()
                             || (submit_requested && can_ask)
                         {
-                            let sys = build_app_system_prompt(state);
-                            state.ai_ask.ask_async(
-                                &state.ai_endpoint,
-                                &state.ai_model,
-                                &state.ai_api_key,
-                                sys,
-                                &state.ai_prompt,
-                            );
-                            ctx.request_repaint_after(Duration::from_millis(80));
+                            if let Some(msg) = state
+                                .ai_app_context
+                                .then(|| check_unknown_module_query(&state.ai_prompt, &state.registered_modules))
+                                .flatten()
+                            {
+                                state.ai_response = msg;
+                            } else {
+                                let sys = build_system_prompt_for_request(state, &state.ai_prompt);
+                                state.ai_ask.ask_async(
+                                    &state.ai_endpoint,
+                                    &state.ai_model,
+                                    &state.ai_api_key,
+                                    sys,
+                                    &state.ai_prompt,
+                                );
+                                ctx.request_repaint_after(Duration::from_millis(80));
+                            }
                         }
                     });
                 });
             });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_modules() -> Vec<ModuleMeta> {
+        vec![
+            ModuleMeta {
+                id: "notes",
+                name: "Notes",
+                description: "Persistent multi-tab scratchpad notes",
+                icon: "📝",
+                category: ModuleCategory::Productivity,
+                default_pinned: true,
+            },
+            ModuleMeta {
+                id: "ai-ask",
+                name: "AI Ask",
+                description: "Quick local prompt assistant",
+                icon: "✨",
+                category: ModuleCategory::Productivity,
+                default_pinned: true,
+            },
+        ]
+    }
+
+    #[test]
+    fn has_thai_detects_thai_script() {
+        assert!(has_thai("แมวดำ"));
+        assert!(has_thai("hello แมว world"));
+        assert!(!has_thai("black cat"));
+        assert!(!has_thai(""));
+    }
+
+    #[test]
+    fn apply_preset_translate_picks_direction_and_does_not_stack() {
+        let translate = PROMPT_PRESETS
+            .iter()
+            .find(|p| p.label == "Translate EN↔TH")
+            .unwrap();
+        let polish = PROMPT_PRESETS.iter().find(|p| p.label == "Polish").unwrap();
+
+        let mut p = "แมวดำ".to_string();
+        apply_preset(&mut p, translate);
+        assert!(p.starts_with(TRANSLATE_TH_TO_EN));
+        assert!(p.ends_with("แมวดำ"));
+
+        // Switching from Translate EN->TH to Polish strips old prefix cleanly
+        apply_preset(&mut p, polish);
+        assert!(p.starts_with(polish.instruction));
+        assert!(!p.contains(TRANSLATE_TH_TO_EN));
+        assert!(p.ends_with("แมวดำ"));
+
+        // English text chooses EN -> TH
+        let mut en = "black cat".to_string();
+        apply_preset(&mut en, translate);
+        assert!(en.starts_with(TRANSLATE_EN_TO_TH));
+        assert!(en.ends_with("black cat"));
+    }
+
+    #[test]
+    fn check_unknown_module_query_catches_fake_and_allows_real_modules() {
+        let mods = sample_modules();
+
+        let fake = check_unknown_module_query("I want to know the flying pan module", &mods);
+        assert!(fake.is_some());
+        let msg = fake.unwrap();
+        assert!(msg.contains("There is no \"flying pan\" module in Aladen Hub."));
+        assert!(msg.contains("Notes (notes)"));
+
+        assert!(check_unknown_module_query("How do I use the notes module?", &mods).is_none());
+        assert!(check_unknown_module_query("Tell me about AI Ask module", &mods).is_none());
+        assert!(check_unknown_module_query("What modules are available?", &mods).is_none());
+        assert!(check_unknown_module_query("Explain this module", &mods).is_none());
+    }
+
+    #[test]
+    fn build_system_prompt_for_request_isolates_utility_presets_from_app_context() {
+        let mut state = HubState::new();
+        state.registered_modules = sample_modules();
+        state.ai_app_context = true;
+
+        let th_prompt = format!("{TRANSLATE_TH_TO_EN}\n\nแมวดำ");
+        let sys_tr = build_system_prompt_for_request(&state, &th_prompt).unwrap();
+        assert!(sys_tr.contains("direct translator"));
+        assert!(!sys_tr.contains("Aladen Hub"));
+
+        let polish = PROMPT_PRESETS.iter().find(|p| p.label == "Polish").unwrap();
+        let polish_prompt = format!("{}\n\nhello", polish.instruction);
+        assert!(build_system_prompt_for_request(&state, &polish_prompt).is_none());
+
+        let app_help = PROMPT_PRESETS.iter().find(|p| p.label == "App Help").unwrap();
+        let help_prompt = format!("{}\n\nhow to open notes", app_help.instruction);
+        let sys_help = build_system_prompt_for_request(&state, &help_prompt).unwrap();
+        assert!(sys_help.contains("STRICT GROUNDING RULES"));
+        assert!(sys_help.contains("Notes (id: notes)"));
+
+        state.ai_app_context = false;
+        assert!(build_system_prompt_for_request(&state, "normal question").is_none());
+    }
+
+    #[test]
+    fn extract_open_actions_only_keeps_registered_modules() {
+        let mut state = HubState::new();
+        state.registered_modules = sample_modules();
+
+        let (cleaned, actions) =
+            extract_open_actions("Try [OPEN:notes] or [OPEN:flying-pan].", &state);
+        assert_eq!(actions, vec![("notes".to_string(), "Notes".to_string())]);
+        assert!(!cleaned.contains("[OPEN:notes]"));
+        assert!(cleaned.contains("[OPEN:flying-pan]"));
     }
 }

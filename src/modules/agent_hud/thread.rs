@@ -246,7 +246,7 @@ pub(super) fn render_session_thread(ui: &mut Ui, state: &mut HubState, session: 
     ui.add_space(6.0);
 
     if is_replying {
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
     }
 
     let messages = state.agent_hud.get_messages(session, force_msgs);
@@ -258,7 +258,8 @@ pub(super) fn render_session_thread(ui: &mut Ui, state: &mut HubState, session: 
     } else {
         34.0_f32
     };
-    let composer_h = 104.0_f32 + attach_h;
+    let loading_h = if is_replying { 24.0_f32 } else { 0.0_f32 };
+    let composer_h = 104.0_f32 + attach_h + loading_h;
     let avail_h = (ui.available_height() - composer_h).max(140.0_f32);
     let avail_w = ui.available_width();
     let user_bubble_w = (avail_w * 0.78_f32).clamp(220.0_f32, 620.0_f32);
@@ -473,12 +474,21 @@ pub(super) fn render_session_thread(ui: &mut Ui, state: &mut HubState, session: 
     }
 
     // Unified modern chat composer box: full-width input on top, aligned action bar on bottom
+    let composer_stroke = if is_replying {
+        pulsing_reply_stroke(ui)
+    } else {
+        Stroke::new(1.0_f32, border_subtle())
+    };
     egui::Frame::none()
         .fill(crate::ui_kit::bg_input())
-        .stroke(Stroke::new(1.0_f32, border_subtle()))
+        .stroke(composer_stroke)
         .rounding(Rounding::same(10.0_f32))
         .inner_margin(Margin::symmetric(10.0_f32, 8.0_f32))
         .show(ui, |ui| {
+            if is_replying {
+                render_chatbox_loading_bar(ui, session.source.label(), queued_cnt);
+                ui.add_space(5.0_f32);
+            }
             let resp = ui.add(
                 egui::TextEdit::multiline(&mut state.agent_reply_text)
                     .id(input_id)
@@ -539,31 +549,33 @@ pub(super) fn render_session_thread(ui: &mut Ui, state: &mut HubState, session: 
                 }
                 if session.source == AgentSource::Claude {
                     let m_lbl = if state.agent_model_override.is_empty() {
-                        "Model: Auto".to_string()
+                        "Model: Auto ▾".to_string()
                     } else {
-                        format!("Model: {}", state.agent_model_override)
+                        format!("Model: {} ▾", state.agent_model_override)
                     };
-                    if ghost(ui, &m_lbl, "Cycle model override (Auto → haiku → sonnet → opus)", !state.agent_model_override.is_empty()).clicked() {
-                        state.agent_model_override = match state.agent_model_override.as_str() {
-                            "" => "haiku".into(),
-                            "haiku" => "sonnet".into(),
-                            "sonnet" => "opus".into(),
-                            _ => String::new(),
-                        };
-                    }
+                    render_ghost_dropdown(
+                        ui,
+                        "agent_model_dropdown",
+                        &m_lbl,
+                        "Select model override",
+                        &mut state.agent_model_override,
+                        &[("", "Auto"), ("haiku", "haiku"), ("sonnet", "sonnet"), ("opus", "opus")],
+                    );
+
                     let e_lbl = if state.agent_effort_override.is_empty() {
-                        "Effort".to_string()
+                        "Effort ▾".to_string()
                     } else {
-                        format!("Effort: {}", state.agent_effort_override)
+                        format!("Effort: {} ▾", state.agent_effort_override)
                     };
-                    if ghost(ui, &e_lbl, "Cycle effort level (Auto → low → medium → high)", !state.agent_effort_override.is_empty()).clicked() {
-                        state.agent_effort_override = match state.agent_effort_override.as_str() {
-                            "" => "low".into(),
-                            "low" => "medium".into(),
-                            "medium" => "high".into(),
-                            _ => String::new(),
-                        };
-                    }
+                    render_ghost_dropdown(
+                        ui,
+                        "agent_effort_dropdown",
+                        &e_lbl,
+                        "Select effort level",
+                        &mut state.agent_effort_override,
+                        &[("", "Auto"), ("low", "low"), ("medium", "medium"), ("high", "high")],
+                    );
+
                     if ghost(ui, "Plan", "Toggle Plan Mode (--permission-mode plan)", state.agent_plan_mode).clicked() {
                         state.agent_plan_mode = !state.agent_plan_mode;
                     }
@@ -634,6 +646,115 @@ pub(super) fn render_session_thread(ui: &mut Ui, state: &mut HubState, session: 
             state.notify("Attached clipboard image");
         }
     }
+}
+
+fn pulsing_reply_stroke(ui: &Ui) -> Stroke {
+    let t = ui.ctx().input(|i| i.time);
+    let pulse = (0.5 + 0.5 * (t * 3.6).sin()) as f32;
+    let theme = current_accent_theme();
+    let base = theme.border_soft();
+    let glow = theme.accent();
+    let lerp = |a: u8, b: u8| -> u8 { ((a as f32) + ((b as f32) - (a as f32)) * pulse).round() as u8 };
+    let color = Color32::from_rgb(lerp(base.r(), glow.r()), lerp(base.g(), glow.g()), lerp(base.b(), glow.b()));
+    Stroke::new(1.2_f32 + 0.6_f32 * pulse, color)
+}
+
+fn render_chatbox_loading_bar(ui: &mut Ui, source_label: &str, queued_cnt: usize) {
+    let accent = current_accent_theme().accent();
+    let t = ui.ctx().input(|i| i.time);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0_f32;
+        ui.add(egui::Spinner::new().size(13.0_f32).color(accent));
+        ui.label(
+            RichText::new(format!("{source_label} is thinking"))
+                .size(11.5_f32)
+                .strong()
+                .color(accent),
+        );
+
+        let (dots_rect, _) = ui.allocate_exact_size(egui::vec2(26.0_f32, 14.0_f32), egui::Sense::hover());
+        let painter = ui.painter();
+        for k in 0..3 {
+            let wave = (t * 5.2 - (k as f64) * 0.7).sin() as f32;
+            let lift = wave.max(0.0_f32) * 2.5_f32;
+            let alpha = (110.0_f32 + 145.0_f32 * (0.5_f32 + 0.5_f32 * wave)).round() as u8;
+            let cx = dots_rect.left() + 4.0_f32 + (k as f32) * 8.0_f32;
+            let cy = dots_rect.center().y + 1.0_f32 - lift;
+            painter.circle_filled(
+                egui::pos2(cx, cy),
+                2.1_f32,
+                Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), alpha),
+            );
+        }
+
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let hint = if queued_cnt > 0 {
+                format!("{queued_cnt} queued")
+            } else {
+                "Waiting for reply".to_string()
+            };
+            ui.label(RichText::new(hint).size(10.5_f32).color(text_muted()));
+        });
+    });
+}
+
+fn render_ghost_dropdown(
+    ui: &mut Ui,
+    id_salt: &str,
+    label: &str,
+    tip: &str,
+    current: &mut String,
+    options: &[(&str, &str)],
+) {
+    let active = !current.is_empty();
+    let btn = egui::Button::new(
+        RichText::new(label).size(11.0_f32).color(if active {
+            current_accent_theme().accent()
+        } else {
+            text_muted()
+        }),
+    )
+    .fill(if active {
+        current_accent_theme().bg()
+    } else {
+        Color32::TRANSPARENT
+    })
+    .stroke(Stroke::new(
+        1.0_f32,
+        if active {
+            current_accent_theme().border_soft()
+        } else {
+            crate::ui_kit::border_subtle()
+        },
+    ))
+    .rounding(Rounding::same(6.0_f32));
+
+    let resp = ui.add_sized(egui::vec2(0.0_f32, 26.0_f32), btn).on_hover_text(tip);
+    let popup_id = ui.make_persistent_id(id_salt);
+    if resp.clicked() {
+        ui.memory_mut(|m| m.toggle_popup(popup_id));
+    }
+
+    egui::popup_below_widget(
+        ui,
+        popup_id,
+        &resp,
+        egui::PopupCloseBehavior::CloseOnClick,
+        |ui| {
+            ui.set_min_width(110.0_f32);
+            for (val, text) in options {
+                let selected = current == val;
+                let item = RichText::new(*text).size(11.5_f32).color(if selected {
+                    current_accent_theme().accent()
+                } else {
+                    text_primary()
+                });
+                if ui.selectable_label(selected, item).clicked() {
+                    *current = (*val).to_string();
+                }
+            }
+        },
+    );
 }
 
 fn render_chat_bubble(

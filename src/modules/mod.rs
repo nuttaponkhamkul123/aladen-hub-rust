@@ -15,6 +15,7 @@ pub mod notes;
 pub mod ocr;
 pub mod ports;
 pub mod quick_actions;
+pub mod quick_send;
 pub mod registry;
 pub mod settings;
 pub mod snippets;

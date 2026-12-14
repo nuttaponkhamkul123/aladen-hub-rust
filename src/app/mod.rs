@@ -13,6 +13,7 @@ use crate::service::{
     agent_hud::AgentHudService, ai_ask::AiAskService, api_tester::ApiTesterService,
     bluetooth::BluetoothService, clipboard::ClipboardService, file_drop::FileDropService,
     launcher::LauncherService, monitor::MonitorService, ports::PortsService,
+    quick_send::QuickSendService,
     task_runner::TaskRunnerService,
 };
 use crate::ui_kit::{
@@ -182,6 +183,7 @@ pub struct HubState {
     pub task_runner: TaskRunnerService,
     pub api_tester: ApiTesterService,
     pub file_drop: FileDropService,
+    pub quick_send: QuickSendService,
 
     // Module UI states
     pub launcher_search: String,
@@ -276,6 +278,12 @@ pub struct HubState {
     pub regex_multiline: bool,
     pub diff_left: String,
     pub diff_right: String,
+
+    pub quick_send_expiry_mins: u32,
+    pub quick_send_stop_when_done: bool,
+    pub quick_send_allow_upload: bool,
+    pub quick_send_ip: Option<std::net::Ipv4Addr>,
+    pub quick_send_qr: Option<(String, egui::TextureHandle)>,
 }
 
 impl HubState {
@@ -319,6 +327,7 @@ impl HubState {
             task_runner: TaskRunnerService::new(),
             api_tester: ApiTesterService::new(),
             file_drop: FileDropService::new(),
+            quick_send: QuickSendService::new(),
             launcher_search: String::new(),
             launcher_category_filter: None,
             launcher_grid: true,
@@ -403,6 +412,11 @@ impl HubState {
             regex_multiline: false,
             diff_left: String::new(),
             diff_right: String::new(),
+            quick_send_expiry_mins: 10,
+            quick_send_stop_when_done: false,
+            quick_send_allow_upload: true,
+            quick_send_ip: None,
+            quick_send_qr: None,
         }
     }
 

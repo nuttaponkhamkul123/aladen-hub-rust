@@ -193,6 +193,17 @@ pub fn draw_icon(painter: &Painter, center: Pos2, id: &str, size: f32, color: Co
             painter.line_segment([p(0.0, -0.75), p(-0.35, -0.35)], s);
             painter.line_segment([p(0.0, -0.75), p(0.35, -0.35)], s);
         }
+        // Quick Send (QR code: three finder squares + data dots)
+        "quick-send" => {
+            for (cx, cy) in [(-0.45_f32, -0.45_f32), (0.45, -0.45), (-0.45, 0.45)] {
+                let finder = Rect::from_center_size(p(cx, cy), Vec2::splat(r * 0.62_f32));
+                painter.rect_stroke(finder, Rounding::same(1.5_f32), s);
+                painter.circle_filled(p(cx, cy), 1.3_f32, color);
+            }
+            for (dx, dy) in [(0.25_f32, 0.25_f32), (0.65, 0.25), (0.45, 0.45), (0.25, 0.65), (0.65, 0.65)] {
+                painter.circle_filled(p(dx, dy), 1.25_f32, color);
+            }
+        }
         // Settings Gear
         "settings" => {
             painter.circle_stroke(center, r * 0.36_f32, s);

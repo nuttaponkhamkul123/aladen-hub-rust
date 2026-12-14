@@ -18,7 +18,7 @@ pub struct FileDropService {
     share_url: Arc<Mutex<Option<String>>>,
 }
 
-fn local_lan_ip() -> String {
+pub(crate) fn local_lan_ip() -> String {
     UdpSocket::bind("0.0.0.0:0")
         .and_then(|s| {
             s.connect("8.8.8.8:80")?;

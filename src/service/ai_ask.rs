@@ -120,7 +120,7 @@ for await (const line of rl) {
   try {
     const req = JSON.parse(line);
     const messages = [
-      { role: 'system', content: String(req.system || 'You are a concise, accurate desktop utility assistant.') },
+      { role: 'system', content: String(req.system || 'You are a concise, accurate desktop utility assistant. Never invent features, modules, or facts—if something does not exist or you are unsure, say so clearly.') },
       { role: 'user', content: String(req.prompt || '').trim() },
     ];
     const out = await pipe(messages, { max_new_tokens: 384, do_sample: false });
@@ -421,7 +421,7 @@ impl AiAskService {
         let body = json!({
             "model": mdl,
             "messages": messages,
-            "temperature": 0.3
+            "temperature": 0.1
         });
         let resp = req.send_json(body).map_err(|e| e.to_string())?;
         let data: Value = resp.into_json().map_err(|e| e.to_string())?;

@@ -10,4 +10,5 @@ pub mod file_drop;
 pub mod launcher;
 pub mod monitor;
 pub mod ports;
+pub mod quick_send;
 pub mod task_runner;
