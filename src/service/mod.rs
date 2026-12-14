@@ -7,6 +7,7 @@ pub mod api_tester;
 pub mod bluetooth;
 pub mod clipboard;
 pub mod file_drop;
+pub mod hotkeys;
 pub mod launcher;
 pub mod monitor;
 pub mod ports;

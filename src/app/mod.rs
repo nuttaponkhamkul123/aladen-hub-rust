@@ -506,6 +506,53 @@ impl eframe::App for AladenHubApp {
         }
         self.tick_window_anim(ctx);
         self.handle_frameless_resize(ctx);
+        crate::service::hotkeys::ensure_started(ctx);
+        for act in crate::service::hotkeys::take_actions() {
+            use crate::service::hotkeys::GlobalHotkeyAction;
+            match act {
+                GlobalHotkeyAction::ToggleSummon => {
+                    if self.state.mini_hidden {
+                        self.show_mini_from_edge(ctx);
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    } else if self.state.mini_mode {
+                        self.toggle_mini_mode(ctx);
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    } else {
+                        self.hide_mini_to_edge(ctx);
+                    }
+                }
+                GlobalHotkeyAction::OpenColorPicker => {
+                    if self.state.mini_hidden {
+                        self.show_mini_from_edge(ctx);
+                    }
+                    if self.state.mini_mode {
+                        self.toggle_mini_mode(ctx);
+                    }
+                    self.state.active_module_id = "colorpicker".to_string();
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                GlobalHotkeyAction::OpenOcr => {
+                    if self.state.mini_hidden {
+                        self.show_mini_from_edge(ctx);
+                    }
+                    if self.state.mini_mode {
+                        self.toggle_mini_mode(ctx);
+                    }
+                    self.state.active_module_id = "ocr".to_string();
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+                GlobalHotkeyAction::OpenAiAsk => {
+                    if self.state.mini_hidden {
+                        self.show_mini_from_edge(ctx);
+                    }
+                    if self.state.mini_mode {
+                        self.toggle_mini_mode(ctx);
+                    }
+                    self.state.active_module_id = "ai-ask".to_string();
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                }
+            }
+        }
 
         // Keep egui style, theme colors, font style, and font zoom synchronized
         if self.state.accent_theme != self.applied_accent

@@ -829,7 +829,31 @@ fn render_modules_tab(ui: &mut Ui, state: &mut HubState) {
 
 fn render_shortcuts_tab(ui: &mut Ui, state: &mut HubState) {
     surface_card(ui, |ui| {
-        ui.label(RichText::new("Global Shortcuts").size(13.0_f32).strong());
+        ui.label(RichText::new("System-Wide Global Hotkeys (Any App)").size(13.0_f32).strong());
+        ui.add_space(6.0_f32);
+        let system_wide = [
+            ("Summon / Tuck HUD", "Ctrl + Shift + Space"),
+            ("Open Color Picker", "Ctrl + Shift + C"),
+            ("Open OCR", "Ctrl + Shift + O"),
+            ("Open AI Ask", "Ctrl + Shift + A"),
+        ];
+        for (idx, (label, keys)) in system_wide.iter().enumerate() {
+            if idx > 0 {
+                divider(ui);
+            }
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(*label).size(12.5_f32).color(text_secondary()));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    pill_badge(ui, keys, bg_elevated(), state.accent_theme.accent());
+                });
+            });
+        }
+    });
+
+    ui.add_space(8.0_f32);
+
+    surface_card(ui, |ui| {
+        ui.label(RichText::new("In-App Shortcuts").size(13.0_f32).strong());
         ui.add_space(6.0_f32);
         let globals = [
             ("Open Command Palette", "Ctrl + K"),
