@@ -53,6 +53,9 @@ impl PortsService {
             return Vec::new();
         };
 
+        let mut sys = sysinfo::System::new();
+        sys.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+
         let txt = String::from_utf8_lossy(&out.stdout);
         let mut seen = HashMap::<(u16, u32), ListeningPort>::new();
         for line in txt.lines() {
@@ -70,15 +73,42 @@ impl PortsService {
             let Ok(pid) = parts[4].parse::<u32>() else {
                 continue;
             };
-            let process_name = pid_names
-                .get(&pid)
-                .cloned()
+            let proc_info = sys.process(sysinfo::Pid::from_u32(pid));
+            let process_name = proc_info
+                .map(|p| p.name().to_string_lossy().to_string())
+                .filter(|n| !n.is_empty())
+                .or_else(|| pid_names.get(&pid).cloned())
                 .unwrap_or_else(|| format!("PID {pid}"));
+            let cmd_line = proc_info
+                .map(|p| {
+                    p.cmd()
+                        .iter()
+                        .map(|s| s.to_string_lossy().into_owned())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .unwrap_or_default();
+            let exe_path = proc_info
+                .and_then(|p| p.exe())
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let cwd = proc_info
+                .and_then(|p| p.cwd())
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_default();
+            let memory_bytes = proc_info.map(|p| p.memory()).unwrap_or(0);
+            let run_time_secs = proc_info.map(|p| p.run_time()).unwrap_or(0);
+
             seen.entry((port, pid)).or_insert(ListeningPort {
                 port,
                 pid,
                 address: addr.to_string(),
                 process_name,
+                cmd_line,
+                exe_path,
+                cwd,
+                memory_bytes,
+                run_time_secs,
             });
         }
 

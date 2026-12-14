@@ -55,6 +55,11 @@ pub struct ListeningPort {
     pub pid: u32,
     pub address: String,
     pub process_name: String,
+    pub cmd_line: String,
+    pub exe_path: String,
+    pub cwd: String,
+    pub memory_bytes: u64,
+    pub run_time_secs: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
