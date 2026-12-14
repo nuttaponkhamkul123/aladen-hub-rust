@@ -478,18 +478,6 @@ pub fn segmented_tab(ui: &mut Ui, active: bool, label: &str) -> egui::Response {
         .rounding(Rounding::same(99.0_f32))
         .min_size(Vec2::new(0.0_f32, 25.0_f32));
     let resp = ui.add(btn);
-    if active {
-        let r = resp.rect;
-        let bar_w = (r.width() * 0.45_f32).clamp(10.0_f32, 22.0_f32);
-        let y = r.bottom() - 2.0_f32;
-        ui.painter().line_segment(
-            [
-                egui::pos2(r.center().x - bar_w * 0.5_f32, y),
-                egui::pos2(r.center().x + bar_w * 0.5_f32, y),
-            ],
-            Stroke::new(2.0_f32, accent),
-        );
-    }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
