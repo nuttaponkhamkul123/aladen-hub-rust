@@ -520,4 +520,26 @@ impl HubModule for MediaModule {
             state.notify("Refreshed audio devices");
         }
     }
+
+    fn render_mini_detail(&self, ui: &mut Ui, state: &mut HubState) {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 3.0_f32;
+            if secondary_button(ui, "⏮").clicked() {
+                win_audio::send_media_vk(0xB1);
+                state.notify("Previous track");
+            }
+            if primary_action(ui, "⏯", true).clicked() {
+                win_audio::send_media_vk(0xB3);
+                state.notify("Play / Pause");
+            }
+            if secondary_button(ui, "⏭").clicked() {
+                win_audio::send_media_vk(0xB0);
+                state.notify("Next track");
+            }
+            if secondary_button(ui, "🔇").clicked() {
+                win_audio::send_media_vk(0xAD);
+                state.notify("Toggled mute");
+            }
+        });
+    }
 }

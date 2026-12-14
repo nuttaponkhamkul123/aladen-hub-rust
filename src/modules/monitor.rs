@@ -2,12 +2,12 @@ use crate::app::HubState;
 use crate::module_api::{HubModule, ModuleCategory, ModuleMeta};
 use crate::modules::secondary_button;
 use crate::ui_kit::{
-    colored_progress, pill_badge, surface_card, bg_elevated, STATUS_SUCCESS, text_muted,
-    text_primary, text_secondary,
+    bg_elevated, colored_progress, current_accent_theme, pill_badge, surface_card, text_muted,
+    text_primary, text_secondary, STATUS_SUCCESS,
 };
-use egui::{Color32, Context, RichText, Ui};
+use egui::{Color32, Context, RichText, Stroke, Ui};
 use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const LIMIT_1M: u64 = 1_000_000;
 const LIMIT_2M: u64 = 2_000_000;
@@ -16,6 +16,9 @@ struct MonitorUiState {
     tokens_used_override: Option<u64>,
     token_limit_override: Option<u64>,
     last_raw_tokens: u64,
+    cpu_history: Vec<f32>,
+    mem_history: Vec<f32>,
+    last_sample_at: Option<Instant>,
 }
 
 impl Default for MonitorUiState {
@@ -24,7 +27,77 @@ impl Default for MonitorUiState {
             tokens_used_override: None,
             token_limit_override: None,
             last_raw_tokens: 0,
+            cpu_history: Vec::new(),
+            mem_history: Vec::new(),
+            last_sample_at: None,
         }
+    }
+}
+
+fn push_monitor_sample(cpu: f32, mem: f32) -> (Vec<f32>, Vec<f32>) {
+    let Ok(mut g) = monitor_ui_state().lock() else {
+        return (vec![cpu], vec![mem]);
+    };
+    let should_push = g
+        .last_sample_at
+        .map(|t| t.elapsed() >= Duration::from_millis(1400))
+        .unwrap_or(true);
+    if should_push {
+        g.cpu_history.push(cpu.clamp(0.0, 100.0));
+        g.mem_history.push(mem.clamp(0.0, 100.0));
+        if g.cpu_history.len() > 36 {
+            g.cpu_history.remove(0);
+        }
+        if g.mem_history.len() > 36 {
+            g.mem_history.remove(0);
+        }
+        g.last_sample_at = Some(Instant::now());
+    }
+    (g.cpu_history.clone(), g.mem_history.clone())
+}
+
+fn render_sparkline(ui: &mut Ui, samples: &[f32], color: Color32) {
+    let w = ui.available_width().max(40.0_f32);
+    let h = 28.0_f32;
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(w, h), egui::Sense::hover());
+    if samples.is_empty() {
+        return;
+    }
+
+    let pts: Vec<egui::Pos2> = if samples.len() == 1 {
+        let y = rect.bottom() - (samples[0].clamp(0.0, 100.0) / 100.0) * (h - 4.0) - 2.0;
+        vec![egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)]
+    } else {
+        let step = rect.width() / (samples.len() - 1) as f32;
+        samples
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| {
+                let x = rect.left() + i as f32 * step;
+                let y = rect.bottom() - (v.clamp(0.0, 100.0) / 100.0) * (h - 4.0) - 2.0;
+                egui::pos2(x, y)
+            })
+            .collect()
+    };
+
+    let top_col = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 75);
+    let bot_col = Color32::from_rgba_unmultiplied(color.r(), color.g(), color.b(), 0);
+    let mut mesh = egui::Mesh::default();
+    for &p in &pts {
+        mesh.colored_vertex(p, top_col);
+        mesh.colored_vertex(egui::pos2(p.x, rect.bottom()), bot_col);
+    }
+    for i in 0..(pts.len() - 1) {
+        let idx = (i * 2) as u32;
+        mesh.add_triangle(idx, idx + 1, idx + 2);
+        mesh.add_triangle(idx + 1, idx + 3, idx + 2);
+    }
+
+    let painter = ui.painter();
+    painter.add(egui::Shape::mesh(mesh));
+    painter.add(egui::Shape::line(pts.clone(), Stroke::new(1.5_f32, color)));
+    if let Some(&last) = pts.last() {
+        painter.circle_filled(last, 2.5_f32, color);
     }
 }
 
@@ -89,6 +162,8 @@ impl HubModule for MonitorModule {
 
         let stats = state.monitor.get_stats(force);
         let agy = state.monitor.get_antigravity_tokens(force);
+        let (cpu_hist, mem_hist) = push_monitor_sample(stats.cpu_usage, stats.memory_usage_pct);
+        let spark_col = current_accent_theme().accent();
         ui.add_space(8.0);
 
         // Row 1: CPU & Memory
@@ -108,6 +183,8 @@ impl HubModule for MonitorModule {
                 ui.add_space(6.0);
                 colored_progress(ui, stats.cpu_usage);
                 ui.add_space(6.0);
+                render_sparkline(ui, &cpu_hist, spark_col);
+                ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(&stats.cpu_model).size(11.0).color(text_muted()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -136,6 +213,8 @@ impl HubModule for MonitorModule {
                 ui.add_space(6.0);
                 colored_progress(ui, stats.memory_usage_pct);
                 ui.add_space(6.0);
+                render_sparkline(ui, &mem_hist, spark_col);
+                ui.add_space(4.0);
                 ui.label(
                     RichText::new(format!(
                         "{:.1} / {:.1} GB",

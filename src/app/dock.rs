@@ -190,31 +190,48 @@ pub(super) fn dock_icon_button(
 ) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(38.0_f32, 38.0_f32), egui::Sense::click());
 
+    let accent = active_accent();
     let bg = if selected {
-        bg_hover()
+        active_accent_bg()
     } else if resp.hovered() {
         Color32::from_rgba_unmultiplied(255, 255, 255, 18)
     } else {
         Color32::TRANSPARENT
     };
     let border = if selected {
-        Stroke::new(1.0_f32, border_subtle())
+        Stroke::new(1.1_f32, active_accent_border())
     } else {
         Stroke::NONE
     };
-    let fg = if selected || resp.hovered() {
+    let fg = if selected {
+        accent
+    } else if resp.hovered() {
         text_primary()
     } else {
         text_muted()
     };
 
+    if selected {
+        ui.painter().rect_filled(
+            rect.expand(2.0_f32),
+            Rounding::same(11.0_f32),
+            Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 20),
+        );
+    }
     ui.painter().rect(rect, Rounding::same(9.0_f32), bg, border);
     icons::draw_icon(ui.painter(), rect.center(), module_id, 16.0_f32, fg);
 
     if let Some(b) = badge {
         let (_, dot_fg) = badge_colors(b.tone);
         let dot_pos = egui::pos2(rect.right() - 7.0_f32, rect.top() + 7.0_f32);
+        let pulse = (0.5 + 0.5 * (ui.ctx().input(|i| i.time) * 3.5).sin()) as f32;
+        ui.painter().circle_filled(
+            dot_pos,
+            4.2_f32 + 1.4_f32 * pulse,
+            Color32::from_rgba_unmultiplied(dot_fg.r(), dot_fg.g(), dot_fg.b(), (65.0_f32 * (1.0_f32 - pulse * 0.5_f32)) as u8),
+        );
         ui.painter().circle_filled(dot_pos, 2.8_f32, dot_fg);
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(80));
     }
 
     let tip = match badge {

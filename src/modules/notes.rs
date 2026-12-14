@@ -400,4 +400,14 @@ impl HubModule for NotesModule {
         // Keep HubState.notes_text synced with active tab
         state.notes_text = store.notes[idx].content.clone();
     }
+
+    fn render_mini_detail(&self, ui: &mut Ui, state: &mut HubState) {
+        let words = count_words(&state.notes_text);
+        ui.label(
+            RichText::new(format!("{words}w"))
+                .size(9.5_f32)
+                .monospace()
+                .color(text_muted()),
+        );
+    }
 }

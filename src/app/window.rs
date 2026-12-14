@@ -57,6 +57,11 @@ pub(super) fn apply_native_window_shadow() {
         // Windows 11 rounded shadow corners (harmlessly ignored on Windows 10)
         let round_pref: i32 = 2; // DWMWCP_ROUND
         let _ = DwmSetWindowAttribute(hwnd, 33, &round_pref, 4);
+        // Windows 11 immersive dark mode + Acrylic backdrop for translucent glass chrome
+        let dark_mode: i32 = 1;
+        let _ = DwmSetWindowAttribute(hwnd, 20, &dark_mode, 4);
+        let backdrop_acrylic: i32 = 3; // DWMSBT_TRANSIENTWINDOW (Acrylic)
+        let _ = DwmSetWindowAttribute(hwnd, 38, &backdrop_acrylic, 4);
     }
 }
 
@@ -169,14 +174,18 @@ impl AladenHubApp {
             return;
         };
         let t = (anim.started_at.elapsed().as_secs_f32() / anim.duration_secs).clamp(0.0_f32, 1.0_f32);
-        let eased = 1.0_f32 - (1.0_f32 - t).powi(3);
+        // Quartic ease-out for silky deceleration into the target position/size
+        let eased = 1.0_f32 - (1.0_f32 - t).powi(4);
         let pos = anim.from_pos.lerp(anim.to_pos, eased);
         let size = anim.from_size + (anim.to_size - anim.from_size) * eased;
+        let size_changed = (anim.to_size - anim.from_size).length_sq() > 0.25_f32;
         let done = t >= 1.0_f32;
         let finish_mini = anim.set_mini_on_end;
 
         ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
-        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+        if size_changed || done {
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+        }
 
         if done {
             if let Some(m) = finish_mini {
@@ -245,7 +254,7 @@ impl AladenHubApp {
 
         if let (Some(r), Some(mon)) = (outer_rect, monitor_size) {
             let target = self.hidden_edge_pos(mon, anchor, mini_sz, false);
-            self.start_window_anim(ctx, r.min, r.size(), target, mini_sz, 160.0_f32, None);
+            self.start_window_anim(ctx, r.min, r.size(), target, mini_sz, 210.0_f32, None);
             ctx.request_repaint();
         }
     }
@@ -269,6 +278,9 @@ impl AladenHubApp {
                 }
             }
         }
+        // Switch to mini_mode immediately so egui renders the lightweight mini bar
+        // instead of re-laying out the full HUD at every intermediate shrinking frame.
+        self.state.mini_mode = true;
         self.state.mini_hidden = false;
         self.mini_peeking = false;
         self.drag_grab_local = None;
@@ -306,10 +318,9 @@ impl AladenHubApp {
                     egui::pos2(x, (mon.y - mini_h - 52.0_f32).max(8.0_f32))
                 }
             };
-            self.start_window_anim(ctx, r.min, r.size(), target_pos, target_size, 200.0_f32, Some(true));
+            self.start_window_anim(ctx, r.min, r.size(), target_pos, target_size, 260.0_f32, None);
             ctx.request_repaint();
         } else {
-            self.state.mini_mode = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(target_size));
         }
     }
@@ -349,7 +360,7 @@ impl AladenHubApp {
                 desired.x.clamp(8.0_f32, max_x),
                 desired.y.clamp(8.0_f32, max_y),
             );
-            self.start_window_anim(ctx, r.min, r.size(), clamped, target_size, 190.0_f32, None);
+            self.start_window_anim(ctx, r.min, r.size(), clamped, target_size, 250.0_f32, None);
             ctx.request_repaint();
         } else {
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(target_size));

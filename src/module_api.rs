@@ -42,6 +42,11 @@ pub trait HubModule {
     fn badge(&self, _state: &HubState) -> Option<ModuleBadge> {
         None
     }
-    #[allow(dead_code)]
-    fn render_mini_detail(&self, _ui: &mut Ui, _state: &mut HubState) {}
+    fn render_mini_detail(&self, ui: &mut Ui, _state: &mut HubState) {
+        ui.label(
+            egui::RichText::new(self.meta().name)
+                .size(9.5_f32)
+                .color(crate::ui_kit::text_muted()),
+        );
+    }
 }

@@ -1,7 +1,7 @@
 use crate::app::HubState;
 use crate::module_api::{HubModule, ModuleCategory, ModuleMeta};
 use crate::modules::{danger_button, secondary_button};
-use crate::ui_kit::{highlighted_card, input_shell};
+use crate::ui_kit::{highlighted_card, input_shell, text_muted};
 use egui::{Context, RichText, Ui};
 
 pub struct ClipboardModule;
@@ -64,5 +64,15 @@ impl HubModule for ClipboardModule {
                 ui.add_space(5.0);
             }
         });
+    }
+
+    fn render_mini_detail(&self, ui: &mut Ui, state: &mut HubState) {
+        let count = state.clipboard.poll().len();
+        ui.label(
+            RichText::new(format!("{count} clip"))
+                .size(9.5_f32)
+                .monospace()
+                .color(text_muted()),
+        );
     }
 }

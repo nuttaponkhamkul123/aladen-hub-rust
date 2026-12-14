@@ -59,6 +59,8 @@ impl AladenHubApp {
         }
         let remaining = (expires - now).as_secs_f32();
         let alpha = (remaining / 0.4_f32).clamp(0.0_f32, 1.0_f32);
+        let progress = (remaining / 2.6_f32).clamp(0.0_f32, 1.0_f32);
+        let slide_y = (1.0_f32 - alpha) * 8.0_f32;
         let msg_text = msg.clone();
         let is_err = {
             let lower = msg_text.to_lowercase();
@@ -80,7 +82,7 @@ impl AladenHubApp {
         let toast_h = 32.0_f32;
         let toast_pos = egui::pos2(
             (screen.center().x - toast_w * 0.5_f32).round(),
-            (screen.bottom() + bottom_offset - toast_h).round(),
+            (screen.bottom() + bottom_offset - toast_h + slide_y).round(),
         );
 
         egui::Area::new(egui::Id::new("floating_toast"))
@@ -100,7 +102,7 @@ impl AladenHubApp {
                         spread: 0.0_f32,
                         color: Color32::from_black_alpha(150),
                     });
-                frame.show(ui, |ui| {
+                let resp = frame.show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 8.0_f32;
                         let (dot_rect, _) =
@@ -115,6 +117,18 @@ impl AladenHubApp {
                         );
                     });
                 });
+                let r = resp.response.rect;
+                let bar_left = r.left() + 14.0_f32;
+                let bar_w = (r.width() - 28.0_f32).max(0.0_f32) * progress;
+                if bar_w > 1.0_f32 {
+                    ui.painter().line_segment(
+                        [
+                            egui::pos2(bar_left, r.bottom() - 2.0_f32),
+                            egui::pos2(bar_left + bar_w, r.bottom() - 2.0_f32),
+                        ],
+                        Stroke::new(1.8_f32, dot_color),
+                    );
+                }
             });
         ctx.request_repaint_after(Duration::from_millis(50));
     }

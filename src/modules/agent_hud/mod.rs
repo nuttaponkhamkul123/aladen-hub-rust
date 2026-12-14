@@ -333,6 +333,20 @@ impl HubModule for AgentHudModule {
             }
         });
     }
+
+    fn render_mini_detail(&self, ui: &mut Ui, state: &mut HubState) {
+        let sessions = state.agent_hud.list_sessions(false);
+        let running = sessions.iter().filter(|s| s.status == AgentStatus::Running).count();
+        let needs = sessions.iter().filter(|s| s.status == AgentStatus::NeedsInput).count();
+        let (text, col) = if needs > 0 {
+            (format!("{needs} ask"), STATUS_WARNING)
+        } else if running > 0 {
+            (format!("{running} run"), Color32::from_rgb(56, 189, 248))
+        } else {
+            (format!("{} ses", sessions.len()), text_muted())
+        };
+        ui.label(RichText::new(text).size(9.5_f32).monospace().color(col));
+    }
 }
 
 pub(super) fn is_image_path(path: &str) -> bool {

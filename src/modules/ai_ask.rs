@@ -482,6 +482,23 @@ impl HubModule for AiAskModule {
                 });
             });
     }
+
+    fn render_mini_detail(&self, ui: &mut Ui, state: &mut HubState) {
+        if state.ai_ask.is_busy() {
+            ui.spinner();
+            ui.label(
+                RichText::new("AI…")
+                    .size(9.5_f32)
+                    .color(STATUS_WARNING),
+            );
+        } else {
+            ui.label(
+                RichText::new("Ready")
+                    .size(9.5_f32)
+                    .color(text_muted()),
+            );
+        }
+    }
 }
 
 #[cfg(test)]

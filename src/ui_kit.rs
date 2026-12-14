@@ -419,12 +419,14 @@ pub fn bar_color(pct: f32) -> Color32 {
 }
 
 pub fn surface_card<R>(ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
-    egui::Frame::none()
+    let resp = egui::Frame::none()
         .fill(bg_surface())
         .stroke(Stroke::new(1.0_f32, border_subtle()))
         .rounding(Rounding::same(10.0_f32))
         .inner_margin(Margin::same(12.0_f32))
-        .show(ui, add_contents)
+        .show(ui, add_contents);
+    paint_card_top_highlight(ui, resp.response.rect, 16);
+    resp
 }
 
 pub fn highlighted_card<R>(
@@ -432,7 +434,7 @@ pub fn highlighted_card<R>(
     active: bool,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> egui::InnerResponse<R> {
-    egui::Frame::none()
+    let resp = egui::Frame::none()
         .fill(if active { active_accent_bg() } else { bg_surface() })
         .stroke(Stroke::new(
             1.0_f32,
@@ -440,7 +442,19 @@ pub fn highlighted_card<R>(
         ))
         .rounding(Rounding::same(10.0_f32))
         .inner_margin(Margin::same(10.0_f32))
-        .show(ui, add_contents)
+        .show(ui, add_contents);
+    paint_card_top_highlight(ui, resp.response.rect, if active { 26 } else { 16 });
+    resp
+}
+
+fn paint_card_top_highlight(ui: &Ui, rect: egui::Rect, alpha: u8) {
+    if rect.width() > 24.0_f32 {
+        ui.painter().hline(
+            (rect.left() + 10.0_f32)..=(rect.right() - 10.0_f32),
+            rect.top() + 1.0_f32,
+            Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, alpha)),
+        );
+    }
 }
 
 pub fn colored_progress(ui: &mut Ui, pct: f32) {

@@ -795,10 +795,18 @@ impl eframe::App for AladenHubApp {
                                                         meta.id.to_string();
                                                 }
                                             }
-                                            ui.add_space(4.0_f32);
-                                        }
-                                    });
-                                });
+                                             if selected {
+                                                 if let Some(active_mod) =
+                                                     self.registry.get(meta.id)
+                                                 {
+                                                     active_mod
+                                                         .render_mini_detail(ui, &mut self.state);
+                                                 }
+                                             }
+                                             ui.add_space(4.0_f32);
+                                         }
+                                     });
+                                 });
                             paint_horizontal_edge_fade_indicators(
                                 ui,
                                 mini_out.inner_rect,
